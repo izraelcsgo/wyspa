@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "id": "wyspa",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "name": "Wyspa",
   "description": "Dynamic Island ze Spotify i panel pod prawym Shiftem.",
   "environment": "client",

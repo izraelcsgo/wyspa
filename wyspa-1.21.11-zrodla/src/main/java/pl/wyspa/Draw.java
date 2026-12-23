@@ -67,7 +67,7 @@ public final class Draw {
             while (!s.isEmpty() && width(s + "...") > maxWidth) s = s.substring(0, s.length() - 1);
             s += "...";
         }
-        g.drawString(Minecraft.getInstance().font, styled("ui", s), x, y, color, false);
+        g.drawString(Minecraft.getInstance().font, styled("ui", s), x, y + 2, color, false);
     }
 
     public static void center(GuiGraphics g, String s, int cx, int y, int color) {
@@ -75,6 +75,6 @@ public final class Draw {
     }
 
     public static void big(GuiGraphics g, String s, int x, int y, int color) {
-        g.drawString(Minecraft.getInstance().font, styled("big", s), x, y, color, false);
+        g.drawString(Minecraft.getInstance().font, styled("big", s), x, y + 11, color, false);
     }
 }

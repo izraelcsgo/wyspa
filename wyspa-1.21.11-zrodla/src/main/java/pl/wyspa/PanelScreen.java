@@ -27,7 +27,8 @@ public class PanelScreen extends Screen {
     private static final String[] TABS = {"Gracze", "Profil", "Spotify", "Mody", "Ustawienia"};
     private static final EquipmentSlot[] SLOTS = {EquipmentSlot.MAINHAND, EquipmentSlot.OFFHAND,
             EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
-    private static final int W = 540, H = 460;
+    private static final int W = 720, H = 440, SIDE = 172;
+    private final java.util.Map<Integer, Float> glow = new java.util.HashMap<>();
     private static int tab = 0;
 
     private record Button(int x, int y, int w, int h, Runnable action) { }
@@ -35,7 +36,8 @@ public class PanelScreen extends Screen {
     private final List<Button> buttons = new ArrayList<>();
     private final long opened = System.currentTimeMillis();
     private String query = "";
-    private float indicator = tab;
+    private float indicator = tab, frame = 0.2f;
+    private long lastFrame = System.nanoTime();
     private int scroll, px, py, mx, my;
 
     public PanelScreen() { super(Component.literal("Wyspa")); }
@@ -75,34 +77,25 @@ public class PanelScreen extends Screen {
         g.pose().scale(s, s);
         g.pose().translate(-sw / 2f, -sh / 2f);
 
+        long now = System.nanoTime();
+        frame = 1 - (float) Math.exp(-14 * Math.min(0.1, (now - lastFrame) / 1e9));
+        lastFrame = now;
+
         Theme th = Theme.current;
         Draw.shadow(g, px, py, W, H, 24);
         Draw.round(g, px, py, W, H, 24, th.bg);
+        sidebar(g);
 
-        Draw.round(g, px + 18, py + 18, 34, 34, 10, th.accent);
-        Draw.center(g, "W", px + 35, py + 29, 0xFFFFFFFF);
-        Draw.text(g, "Wyspa", px + 62, py + 20, 200, th.text);
-        Draw.text(g, "Panel graczy", px + 62, py + 37, 200, th.dim);
-        pill(g, px + W - 46, py + 21, 28, 28, "×", th.card, th.text, this::onClose);
+        int x = px + SIDE + 18, y = py + 66, w = W - SIDE - 36;
+        Draw.big(g, TABS[tab], x, py + 22, th.text);
+        pill(g, px + W - 50, py + 18, 30, 30, "×", th.card, th.text, this::onClose);
 
-        int online = 0, ping = 0;
-        if (minecraft.getConnection() != null && minecraft.player != null) {
-            online = minecraft.getConnection().getOnlinePlayers().size();
-            PlayerInfo me = minecraft.getConnection().getPlayerInfo(minecraft.player.getUUID());
-            if (me != null) ping = me.getLatency();
-        }
-        stat(g, 0, "ONLINE", 0xFF0A84FF, String.valueOf(online), "na serwerze");
-        stat(g, 1, "PING", 0xFFBF5AF2, ping + " ms", "Twoje połączenie");
-        stat(g, 2, "FPS", 0xFF30D158, String.valueOf(minecraft.getFps()), "klatek na sekundę");
-        segments(g);
-
-        int x = px + 18, y = py + 194, w = W - 36;
         if (tab == 0 || tab == 3) {
-            Draw.round(g, x, y, w, 30, 11, th.card);
+            Draw.round(g, x, y, w, 34, 12, th.card);
             boolean caret = System.currentTimeMillis() / 500 % 2 == 0;
             Draw.text(g, query.isEmpty() ? (tab == 0 ? "Szukaj gracza" : "Szukaj moda") : query + (caret ? "|" : ""),
-                    x + 14, y + 10, w - 28, query.isEmpty() ? th.dim : th.text);
-            y += 40;
+                    x + 14, y + 13, w - 28, query.isEmpty() ? th.dim : th.text);
+            y += 44;
         }
         switch (tab) {
             case 0 -> players(g, x, y, w, mouseX, mouseY);
@@ -114,38 +107,87 @@ public class PanelScreen extends Screen {
         Draw.end(g);
     }
 
+    private void sidebar(GuiGraphics g) {
+        Theme th = Theme.current;
+        Draw.round(g, px + 8, py + 8, SIDE - 8, H - 16, 18, th.card);
+        Draw.round(g, px + 22, py + 22, 32, 32, 10, th.accent);
+        Draw.center(g, "W", px + 38, py + 34, 0xFFFFFFFF);
+        Draw.text(g, "Wyspa", px + 64, py + 28, SIDE - 76, th.text);
+        Draw.text(g, "v1.2", px + 64, py + 43, SIDE - 76, th.dim);
+
+        indicator += (tab - indicator) * frame;
+        int top = py + 76;
+        Draw.round(g, px + 16, top + Math.round(indicator * 44), SIDE - 24, 38, 12, th.accent);
+        for (int i = 0; i < TABS.length; i++) {
+            int n = i, ty = top + i * 44;
+            if (tab != i) highlight(g, px + 16, ty, SIDE - 24, 38, 12);
+            int color = tab == i ? 0xFFFFFFFF : th.text;
+            icon(g, i, px + 28, ty + 11, color);
+            Draw.text(g, TABS[i], px + 54, ty + 15, SIDE - 68, color);
+            buttons.add(new Button(px + 16, ty, SIDE - 24, 38, () -> { tab = n; scroll = 0; query = ""; }));
+        }
+        if (minecraft.player != null && minecraft.getConnection() != null) {
+            PlayerInfo me = minecraft.getConnection().getPlayerInfo(minecraft.player.getUUID());
+            if (me != null) PlayerFaceRenderer.draw(g, me.getSkin(), px + 22, py + H - 48, 26);
+            Draw.text(g, minecraft.getUser().getName(), px + 56, py + H - 39, SIDE - 68, th.text);
+        }
+    }
+
+    /** Małe ikony 16x16 złożone z zaokrąglonych prostokątów. */
+    private void icon(GuiGraphics g, int i, int x, int y, int c) {
+        switch (i) {
+            case 0 -> { Draw.round(g, x + 2, y, 6, 6, 3, c); Draw.round(g, x, y + 8, 10, 8, 4, c);
+                        Draw.round(g, x + 10, y + 2, 5, 5, 2, c); Draw.round(g, x + 11, y + 9, 5, 6, 2, c); }
+            case 1 -> { Draw.round(g, x + 4, y, 8, 8, 4, c); Draw.round(g, x + 1, y + 10, 14, 6, 3, c); }
+            case 2 -> { Draw.round(g, x + 1, y + 10, 7, 6, 3, c); g.fill(x + 6, y, x + 8, y + 13, c);
+                        Draw.round(g, x + 6, y, 9, 4, 2, c); }
+            case 3 -> { for (int n = 0; n < 4; n++) Draw.round(g, x + n % 2 * 9, y + n / 2 * 9, 7, 7, 2, c); }
+            default -> { for (int n = 0; n < 3; n++) { g.fill(x, y + 2 + n * 6, x + 16, y + 4 + n * 6, c);
+                        Draw.round(g, x + 2 + n * 4, y + n * 6, 6, 6, 3, c); } }
+        }
+    }
+
+    /** Płynne podświetlenie po najechaniu. */
+    private void highlight(GuiGraphics g, int x, int y, int w, int h, int r) {
+        float v = glow.getOrDefault(x * 4096 + y, 0f);
+        v += ((hover(x, y, w, h) ? 1 : 0) - v) * frame;
+        glow.put(x * 4096 + y, v);
+        if (v > 0.03f) Draw.round(g, x, y, w, h, r, (int) (v * 34) << 24 | 0xFFFFFF);
+    }
+
     private boolean hover(int x, int y, int w, int h) {
         return mx >= x && mx < x + w && my >= y && my < y + h;
     }
 
     private void pill(GuiGraphics g, int x, int y, int w, int h, String label, int bg, int color, Runnable action) {
         Draw.round(g, x, y, w, h, h / 2, bg);
-        if (hover(x, y, w, h)) Draw.round(g, x, y, w, h, h / 2, 0x22FFFFFF);
-        Draw.center(g, label, x + w / 2, y + h / 2 - 5, color);
+        highlight(g, x, y, w, h, h / 2);
+        Draw.center(g, label, x + w / 2, y + h / 2 - 4, color);
         buttons.add(new Button(x, y, w, h, action));
     }
 
-    private void stat(GuiGraphics g, int i, String name, int dot, String value, String sub) {
-        Theme th = Theme.current;
-        int w = (W - 36 - 20) / 3, x = px + 18 + i * (w + 10), y = py + 66;
-        Draw.round(g, x, y, w, 76, 16, th.card);
-        Draw.round(g, x + 14, y + 13, 8, 8, 4, dot);
-        Draw.text(g, name, x + 27, y + 12, w - 36, dot);
-        Draw.big(g, value, x + 14, y + 28, th.text);
-        Draw.text(g, sub, x + 14, y + 57, w - 24, th.dim);
+    private void stat(GuiGraphics g, int x, int y, int w, String name, int dot, String value) {
+        Draw.round(g, x, y, w, 68, 16, Theme.current.card);
+        Draw.round(g, x + 14, y + 15, 8, 8, 4, dot);
+        Draw.text(g, name, x + 28, y + 15, w - 36, dot);
+        Draw.big(g, value, x + 14, y + 36, Theme.current.text);
     }
 
-    private void segments(GuiGraphics g) {
+    private void bar(GuiGraphics g, int x, int y, int w, String name, String value, float part, int color) {
         Theme th = Theme.current;
-        int x = px + 18, y = py + 154, w = W - 36, each = (w - 4) / TABS.length;
-        Draw.round(g, x, y, w, 30, 11, th.card);
-        indicator += (tab - indicator) * 0.25f;
-        Draw.round(g, x + 2 + Math.round(indicator * each), y + 2, each, 26, 9, (th.dim & 0xFFFFFF) | 0x66000000);
-        for (int i = 0; i < TABS.length; i++) {
-            int n = i;
-            Draw.center(g, TABS[i], x + 2 + i * each + each / 2, y + 10, th.text);
-            buttons.add(new Button(x + 2 + i * each, y, each, 30, () -> { tab = n; scroll = 0; query = ""; }));
-        }
+        Draw.round(g, x, y, w, 46, 14, th.card);
+        Draw.text(g, name, x + 14, y + 11, 150, th.dim);
+        Draw.text(g, value, x + w - 14 - Draw.width(value), y + 11, w, th.text);
+        Draw.round(g, x + 14, y + 28, w - 28, 8, 4, th.bg);
+        int fill = Math.round((w - 28) * Math.max(0, Math.min(1, part)));
+        if (fill >= 8) Draw.round(g, x + 14, y + 28, fill, 8, 4, color);
+    }
+
+    private void scrollbar(GuiGraphics g, int y, int rowHeight, int rows, int total) {
+        if (total <= rows) return;
+        int h = rows * rowHeight - 6, x = px + W - 12;
+        Draw.round(g, x, y, 4, h, 2, Theme.current.card);
+        Draw.round(g, x, y + h * scroll / total, 4, Math.max(8, h * rows / total), 2, Theme.current.accent);
     }
 
     private void empty(GuiGraphics g, int x, int y, int w, String message) {
@@ -162,8 +204,9 @@ public class PanelScreen extends Screen {
                 .sorted(Comparator.comparing((PlayerInfo i) -> i.getProfile().name(), String.CASE_INSENSITIVE_ORDER))
                 .toList();
         if (list.isEmpty()) { empty(g, x, y, w, "Brak wyników"); return; }
-        int rows = Math.max(1, (py + H - 10 - y) / 54);
+        int rows = Math.max(1, (py + H - 12 - y) / 54);
         scroll = Math.max(0, Math.min(scroll, list.size() - rows));
+        scrollbar(g, y, 54, rows, list.size());
         ItemStack tooltip = ItemStack.EMPTY;
         for (int i = scroll; i < Math.min(list.size(), scroll + rows); i++) {
             PlayerInfo info = list.get(i);
@@ -197,31 +240,44 @@ public class PanelScreen extends Screen {
         Draw.round(g, x, y, w, 72, 16, th.card);
         PlayerInfo info = minecraft.getConnection().getPlayerInfo(p.getUUID());
         if (info != null) PlayerFaceRenderer.draw(g, info.getSkin(), x + 14, y + 12, 48);
-        Draw.text(g, minecraft.getUser().getName(), x + 76, y + 22, w - 90, th.text);
-        Draw.text(g, p.getUUID().toString(), x + 76, y + 42, w - 90, th.dim);
-        String[][] rows = {
-                {"Życie", String.format(Locale.ROOT, "%.1f / %.1f serc", p.getHealth() / 2, p.getMaxHealth() / 2)},
-                {"Głód", p.getFoodData().getFoodLevel() + " / 20"},
-                {"Poziom", String.valueOf(minecraft.player.experienceLevel)},
-                {"Pozycja", p.blockPosition().toShortString()}};
-        for (int i = 0; i < rows.length; i++) {
-            int ry = y + 82 + i * 40;
-            Draw.round(g, x, ry, w, 34, 12, th.card);
-            Draw.text(g, rows[i][0], x + 14, ry + 12, 150, th.dim);
-            Draw.text(g, rows[i][1], x + w - 14 - Draw.width(rows[i][1]), ry + 12, w, th.text);
-        }
+        Draw.text(g, minecraft.getUser().getName(), x + 76, y + 24, w - 90, th.text);
+        Draw.text(g, p.blockPosition().toShortString(), x + 76, y + 42, w - 90, th.dim);
+        int third = (w - 20) / 3;
+        stat(g, x, y + 82, third, "ONLINE", 0xFF0A84FF,
+                String.valueOf(minecraft.getConnection().getOnlinePlayers().size()));
+        stat(g, x + third + 10, y + 82, third, "PING", 0xFFBF5AF2, (info == null ? 0 : info.getLatency()) + " ms");
+        stat(g, x + 2 * third + 20, y + 82, third, "FPS", 0xFF30D158, String.valueOf(minecraft.getFps()));
+        bar(g, x, y + 160, w, "Życie", String.format(Locale.ROOT, "%.1f / %.1f serc", p.getHealth() / 2,
+                p.getMaxHealth() / 2), p.getHealth() / p.getMaxHealth(), 0xFFFF453A);
+        bar(g, x, y + 214, w, "Głód", p.getFoodData().getFoodLevel() + " / 20",
+                p.getFoodData().getFoodLevel() / 20f, 0xFFFF9F0A);
+        bar(g, x, y + 268, w, "Doświadczenie", "Poziom " + minecraft.player.experienceLevel,
+                minecraft.player.experienceProgress, 0xFF30D158);
     }
 
     private void spotify(GuiGraphics g, int x, int y, int w) {
         Theme th = Theme.current;
-        Draw.round(g, x, y, w, 130, 18, th.card);
+        Draw.round(g, x, y, w, 300, 18, th.card);
+        double time = System.nanoTime() / 2.0e8;
+        for (int i = 0; i < 21; i++) {
+            int h = Spotify.playing ? 10 + (int) (Math.abs(Math.sin(time + i * 0.8) * Math.cos(time * 0.6 + i)) * 80) : 8;
+            Draw.round(g, x + w / 2 - 167 + i * 16, y + 74 - h / 2, 10, h, 5, 0xFF1DB954);
+        }
         boolean has = !Spotify.title.isEmpty();
-        Draw.center(g, has ? Spotify.title : "Włącz muzykę w aplikacji Spotify", x + w / 2, y + 22, th.text);
-        Draw.center(g, has ? Spotify.artist : "", x + w / 2, y + 42, th.dim);
-        pill(g, x + w / 2 - 150, y + 76, 90, 34, "Wstecz", th.bg, th.text, () -> Spotify.control(0));
-        pill(g, x + w / 2 - 50, y + 76, 100, 34, Spotify.playing ? "Pauza" : "Odtwórz", 0xFF1DB954, 0xFFFFFFFF,
+        String title = has ? Spotify.title : "Włącz muzykę w aplikacji Spotify";
+        String artist = has ? Spotify.artist : "Tylko aplikacja na komputerze, nie przeglądarka";
+        Draw.center(g, clip(title, w - 40), x + w / 2, y + 148, th.text);
+        Draw.center(g, clip(artist, w - 40), x + w / 2, y + 172, th.dim);
+        pill(g, x + w / 2 - 170, y + 224, 100, 40, "Wstecz", th.bg, th.text, () -> Spotify.control(0));
+        pill(g, x + w / 2 - 60, y + 224, 120, 40, Spotify.playing ? "Pauza" : "Odtwórz", 0xFF1DB954, 0xFFFFFFFF,
                 () -> Spotify.control(1));
-        pill(g, x + w / 2 + 60, y + 76, 90, 34, "Dalej", th.bg, th.text, () -> Spotify.control(2));
+        pill(g, x + w / 2 + 70, y + 224, 100, 40, "Dalej", th.bg, th.text, () -> Spotify.control(2));
+    }
+
+    private String clip(String s, int max) {
+        if (Draw.width(s) <= max) return s;
+        while (!s.isEmpty() && Draw.width(s + "...") > max) s = s.substring(0, s.length() - 1);
+        return s + "...";
     }
 
     private void mods(GuiGraphics g, int x, int y, int w) {
@@ -233,8 +289,9 @@ public class PanelScreen extends Screen {
                 .sorted(Comparator.comparing(ModMetadata::getName, String.CASE_INSENSITIVE_ORDER))
                 .toList();
         if (list.isEmpty()) { empty(g, x, y, w, "Brak wyników"); return; }
-        int rows = Math.max(1, (py + H - 10 - y) / 40);
+        int rows = Math.max(1, (py + H - 12 - y) / 40);
         scroll = Math.max(0, Math.min(scroll, list.size() - rows));
+        scrollbar(g, y, 40, rows, list.size());
         for (int i = scroll; i < Math.min(list.size(), scroll + rows); i++) {
             ModMetadata m = list.get(i);
             int ry = y + (i - scroll) * 40;
@@ -246,25 +303,27 @@ public class PanelScreen extends Screen {
 
     private void settings(GuiGraphics g, int x, int y, int w) {
         Theme th = Theme.current;
-        int half = (w - 10) / 2;
-        pill(g, x, y, half, 36, "Wszystkie opcje", th.card, th.text,
+        pill(g, x, y, w, 48, "Edytuj HUD (przesuń Dynamic Island)", th.accent, 0xFFFFFFFF,
+                () -> minecraft.setScreen(new HudEditScreen(this)));
+        int half = (w - 10) / 2, my0 = y + 60;
+        pill(g, x, my0, half, 36, "Wszystkie opcje", th.card, th.text,
                 () -> minecraft.setScreen(new OptionsScreen(this, minecraft.options)));
-        pill(g, x + half + 10, y, half, 36, "Grafika", th.card, th.text,
+        pill(g, x + half + 10, my0, half, 36, "Grafika", th.card, th.text,
                 () -> minecraft.setScreen(new VideoSettingsScreen(this, minecraft, minecraft.options)));
-        pill(g, x, y + 44, half, 36, "Dźwięk", th.card, th.text,
+        pill(g, x, my0 + 46, half, 36, "Dźwięk", th.card, th.text,
                 () -> minecraft.setScreen(new SoundOptionsScreen(this, minecraft.options)));
-        pill(g, x + half + 10, y + 44, half, 36, "Sterowanie", th.card, th.text,
+        pill(g, x + half + 10, my0 + 46, half, 36, "Sterowanie", th.card, th.text,
                 () -> minecraft.setScreen(new ControlsScreen(this, minecraft.options)));
-        Draw.text(g, "MOTYW", x + 4, y + 100, w, th.dim);
+        Draw.text(g, "MOTYW", x + 4, y + 164, w, th.dim);
         Theme[] all = Theme.values();
         int each = (w - (all.length - 1) * 8) / all.length;
         for (int i = 0; i < all.length; i++) {
             Theme theme = all[i];
-            pill(g, x + i * (each + 8), y + 120, each, 34, theme.label,
+            pill(g, x + i * (each + 8), y + 182, each, 36, theme.label,
                     theme == th ? theme.accent : th.card, theme == th ? 0xFFFFFFFF : th.text,
                     () -> { Theme.current = theme; Theme.save(); });
         }
-        pill(g, x, y + 168, w, 36, "Animacja otwierania: " + (Theme.slide ? "wysuwanie" : "powiększanie"),
+        pill(g, x, y + 232, w, 36, "Animacja otwierania: " + (Theme.slide ? "wysuwanie" : "powiększanie"),
                 th.card, th.text, () -> { Theme.slide = !Theme.slide; Theme.save(); });
     }
 

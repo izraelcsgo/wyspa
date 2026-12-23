@@ -16,6 +16,8 @@ public enum Theme {
     public final int bg, card, accent, text, dim;
     public static Theme current = CIEMNY;
     public static boolean slide = false;
+    public static float hudX = 0.5f, hudY = 0.01f, hudScale = 1f;
+    public static boolean island = true;
 
     Theme(String label, int bg, int card, int accent, int text, int dim) {
         this.label = label; this.bg = bg; this.card = card; this.accent = accent; this.text = text; this.dim = dim;
@@ -28,11 +30,16 @@ public enum Theme {
             String[] s = Files.readString(file()).trim().split(",");
             current = valueOf(s[0]);
             slide = Boolean.parseBoolean(s[1]);
+            hudX = Float.parseFloat(s[2]);
+            hudY = Float.parseFloat(s[3]);
+            hudScale = Float.parseFloat(s[4]);
+            island = Boolean.parseBoolean(s[5]);
         } catch (IOException | RuntimeException ignored) { }
     }
 
     public static void save() {
-        try { Files.writeString(file(), current.name() + "," + slide); }
+        try { Files.writeString(file(), String.join(",", current.name(), "" + slide, "" + hudX, "" + hudY,
+                "" + hudScale, "" + island)); }
         catch (IOException ignored) { }
     }
 }
