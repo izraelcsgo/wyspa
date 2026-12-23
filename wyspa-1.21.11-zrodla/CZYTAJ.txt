@@ -1,0 +1,22 @@
+WYSPA - Fabric 1.21.11
+
+To jest KOD ŹRÓDŁOWY. Plik .jar powstanie po kompilacji (projekt nie był jeszcze kompilowany).
+
+SPOSÓB 1: GitHub (bez instalowania)
+1. Załóż konto na github.com i utwórz nowe repozytorium.
+2. Rozpakuj ten .zip i przeciągnij CAŁĄ zawartość przez "uploading an existing file".
+3. Sprawdź, czy w repozytorium jest folder .github/workflows. Jeśli nie, dodaj ręcznie
+   plik .github/workflows/build.yml ("Add file" -> "Create new file").
+4. Zakładka Actions -> build -> poczekaj na zielony znacznik.
+5. Na dole strony przebiegu pobierz "wyspa-mod" (to .zip z plikiem .jar w środku).
+
+SPOSÓB 2: u siebie
+Zainstaluj JDK 21 i Gradle 9.2.1, w folderze projektu wpisz: gradle build
+Wynik: build/libs/wyspa-1.0.0.jar
+
+INSTALACJA
+Fabric Loader 0.18.1+ i Fabric API dla 1.21.11. Plik .jar wrzuć do .minecraft/mods.
+
+SPOTIFY
+Potrzebna aplikacja desktopowa (nie przeglądarka), nie zamknięta do zasobnika.
+Linux wymaga programu playerctl. Przyciski na Windowsie działają jak klawisze multimedialne.

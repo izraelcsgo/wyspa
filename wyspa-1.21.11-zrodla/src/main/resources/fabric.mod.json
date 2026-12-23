@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "id": "wyspa",
+  "version": "1.0.0",
+  "name": "Wyspa",
+  "description": "Dynamic Island ze Spotify i panel pod prawym Shiftem.",
+  "environment": "client",
+  "entrypoints": { "client": ["pl.wyspa.Wyspa"] },
+  "depends": { "fabricloader": ">=0.18.1", "minecraft": "1.21.11", "java": ">=21", "fabric-api": "*" }
+}
