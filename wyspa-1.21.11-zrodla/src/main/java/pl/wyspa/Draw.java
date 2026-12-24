@@ -75,6 +75,6 @@ public final class Draw {
     }
 
     public static void big(GuiGraphics g, String s, int x, int y, int color) {
-        g.drawString(Minecraft.getInstance().font, styled("big", s), x, y + 11, color, false);
+        g.drawString(Minecraft.getInstance().font, styled("big", s), x, y + 10, color, false);
     }
 }

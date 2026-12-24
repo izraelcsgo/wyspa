@@ -113,7 +113,7 @@ public class PanelScreen extends Screen {
         Draw.round(g, px + 22, py + 22, 32, 32, 10, th.accent);
         Draw.center(g, "W", px + 38, py + 34, 0xFFFFFFFF);
         Draw.text(g, "Wyspa", px + 64, py + 28, SIDE - 76, th.text);
-        Draw.text(g, "v1.2", px + 64, py + 43, SIDE - 76, th.dim);
+        Draw.text(g, "v1.3", px + 64, py + 43, SIDE - 76, th.dim);
 
         indicator += (tab - indicator) * frame;
         int top = py + 76;
