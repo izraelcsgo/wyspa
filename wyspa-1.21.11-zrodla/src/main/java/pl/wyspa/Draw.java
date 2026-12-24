@@ -28,6 +28,40 @@ public final class Draw {
 
     /** Zaokrąglony prostokąt z wygładzonymi krawędziami. */
     public static void round(GuiGraphics g, int x, int y, int w, int h, int r, int color) {
+        Theme th = Theme.current;
+        if (Hud.glass && (color == th.bg || color == th.card || color == 0xF5000000)) {
+            int a = color == th.card ? 0x48 : 0x8C;
+            fillRound(g, x, y, w, h, r, (color & 0xFFFFFF) | a << 24);
+            rim(g, x, y, w, h, Math.min(r, Math.min(w, h) / 2));
+        } else {
+            fillRound(g, x, y, w, h, r, color);
+        }
+    }
+
+    /** Jasna krawędź i połysk udające szkło. */
+    private static void rim(GuiGraphics g, int x, int y, int w, int h, int r) {
+        int prev = r;
+        for (int j = 0; j < h; j++) {
+            int edge = Math.min(j, h - 1 - j);
+            int inset = 0;
+            if (edge < r) {
+                double d = r - edge - 0.5;
+                inset = r - (int) Math.round(Math.sqrt(r * r - d * d));
+            }
+            int color = j < h / 3 ? 0x60FFFFFF : j > h * 2 / 3 ? 0x40FFFFFF : 0x20FFFFFF;
+            if (j == 0 || j == h - 1) {
+                g.fill(x + inset, y + j, x + w - inset, y + j + 1, color);
+            } else {
+                int len = Math.max(1, Math.abs(prev - inset));
+                g.fill(x + inset, y + j, x + inset + len, y + j + 1, color);
+                g.fill(x + w - inset - len, y + j, x + w - inset, y + j + 1, color);
+            }
+            if (j > 0 && j < h / 4) g.fill(x + r, y + j, x + w - r, y + j + 1, (14 * (h / 4 - j) / (h / 4)) << 24 | 0xFFFFFF);
+            prev = inset;
+        }
+    }
+
+    private static void fillRound(GuiGraphics g, int x, int y, int w, int h, int r, int color) {
         r = Math.min(r, Math.min(w, h) / 2);
         for (int j = 0; j < r; j++) {
             double dy = r - j - 0.5;

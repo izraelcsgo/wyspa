@@ -16,6 +16,8 @@ public class Wyspa implements ClientModInitializer {
     @Override
     public void onInitializeClient() {
         Theme.load();
+        Hud.load();
+        Hud.registerHits();
         KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath("wyspa", "main"));
         openKey = KeyBindingHelper.registerKeyBinding(new KeyMapping("key.wyspa.open",
                 InputConstants.Type.KEYSYM, GLFW.GLFW_KEY_RIGHT_SHIFT, category));
@@ -25,6 +27,7 @@ public class Wyspa implements ClientModInitializer {
             }
         });
         HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("wyspa", "island"), Island::render);
+        HudElementRegistry.addLast(Identifier.fromNamespaceAndPath("wyspa", "hud"), Hud::render);
         Spotify.start();
         ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> Spotify.stop());
     }

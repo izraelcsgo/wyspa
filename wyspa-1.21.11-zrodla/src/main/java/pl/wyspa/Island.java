@@ -29,7 +29,7 @@ public final class Island {
         boolean on = Spotify.playing || preview;
         String title = Spotify.playing ? Spotify.title : "Tytuł utworu";
         String artist = Spotify.playing ? Spotify.artist : "Wykonawca";
-        String fps = mc.getFps() + " FPS";
+        String fps = "Wyspa";
         int targetW = on ? Math.min(340, Math.max(210, Math.max(Draw.width(title), Draw.width(artist)) + 78))
                 : Draw.width(fps) + 40;
         float k = 1 - (float) Math.exp(-12 * dt);

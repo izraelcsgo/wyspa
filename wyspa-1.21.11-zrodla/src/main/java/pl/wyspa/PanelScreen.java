@@ -24,7 +24,7 @@ import net.minecraft.world.item.ItemStack;
 import org.lwjgl.glfw.GLFW;
 
 public class PanelScreen extends Screen {
-    private static final String[] TABS = {"Gracze", "Profil", "Spotify", "Mody", "Ustawienia"};
+    private static final String[] TABS = {"Gracze", "Profil", "Spotify", "Mody", "Ustawienia", "Funkcje"};
     private static final EquipmentSlot[] SLOTS = {EquipmentSlot.MAINHAND, EquipmentSlot.OFFHAND,
             EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET};
     private static final int W = 720, H = 440, SIDE = 172;
@@ -102,6 +102,7 @@ public class PanelScreen extends Screen {
             case 1 -> profile(g, x, y, w);
             case 2 -> spotify(g, x, y, w);
             case 3 -> mods(g, x, y, w);
+            case 5 -> features(g, x, y, w);
             default -> settings(g, x, y, w);
         }
         Draw.end(g);
@@ -113,7 +114,7 @@ public class PanelScreen extends Screen {
         Draw.round(g, px + 22, py + 22, 32, 32, 10, th.accent);
         Draw.center(g, "W", px + 38, py + 34, 0xFFFFFFFF);
         Draw.text(g, "Wyspa", px + 64, py + 28, SIDE - 76, th.text);
-        Draw.text(g, "v1.3", px + 64, py + 43, SIDE - 76, th.dim);
+        Draw.text(g, "v1.4", px + 64, py + 43, SIDE - 76, th.dim);
 
         indicator += (tab - indicator) * frame;
         int top = py + 76;
@@ -142,6 +143,8 @@ public class PanelScreen extends Screen {
             case 2 -> { Draw.round(g, x + 1, y + 10, 7, 6, 3, c); g.fill(x + 6, y, x + 8, y + 13, c);
                         Draw.round(g, x + 6, y, 9, 4, 2, c); }
             case 3 -> { for (int n = 0; n < 4; n++) Draw.round(g, x + n % 2 * 9, y + n / 2 * 9, 7, 7, 2, c); }
+            case 5 -> { g.fill(x + 7, y, x + 9, y + 16, c); g.fill(x, y + 7, x + 16, y + 9, c);
+                        Draw.round(g, x + 4, y + 4, 8, 8, 4, c); }
             default -> { for (int n = 0; n < 3; n++) { g.fill(x, y + 2 + n * 6, x + 16, y + 4 + n * 6, c);
                         Draw.round(g, x + 2 + n * 4, y + n * 6, 6, 6, 3, c); } }
         }
@@ -301,9 +304,30 @@ public class PanelScreen extends Screen {
         }
     }
 
+    private void toggle(GuiGraphics g, int x, int y, int w, String name, boolean on, Runnable action) {
+        Theme th = Theme.current;
+        Draw.round(g, x, y, w, 40, 14, th.card);
+        highlight(g, x, y, w, 40, 14);
+        Draw.text(g, name, x + 14, y + 16, w - 80, th.text);
+        Draw.round(g, x + w - 56, y + 8, 42, 24, 12, on ? 0xFF30D158 : 0xFF5A5A60);
+        Draw.round(g, x + w - (on ? 36 : 54), y + 10, 20, 20, 10, 0xFFFFFFFF);
+        buttons.add(new Button(x, y, w, 40, () -> { action.run(); Hud.save(); Theme.save(); }));
+    }
+
+    private void features(GuiGraphics g, int x, int y, int w) {
+        toggle(g, x, y, w, "Ramka na uderzonym celu (tylko gdy widoczny)", Hud.box, () -> Hud.box = !Hud.box);
+        toggle(g, x, y + 46, w, "Karta celu z życiem", Hud.card, () -> Hud.card = !Hud.card);
+        toggle(g, x, y + 92, w, "Efekty uderzenia", Hud.effects, () -> Hud.effects = !Hud.effects);
+        pill(g, x, y + 138, w, 32, "Rodzaj efektu: " + Hud.EFFECTS[Hud.effect], Theme.current.card,
+                Theme.current.text, () -> { Hud.effect = (Hud.effect + 1) % Hud.EFFECTS.length; Hud.save(); });
+        toggle(g, x, y + 178, w, "Armor HUD", Hud.armor, () -> Hud.armor = !Hud.armor);
+        toggle(g, x, y + 224, w, "FPS HUD", Hud.fps, () -> Hud.fps = !Hud.fps);
+        toggle(g, x, y + 270, w, "Dynamic Island", Theme.island, () -> Theme.island = !Theme.island);
+    }
+
     private void settings(GuiGraphics g, int x, int y, int w) {
         Theme th = Theme.current;
-        pill(g, x, y, w, 48, "Edytuj HUD (przesuń Dynamic Island)", th.accent, 0xFFFFFFFF,
+        pill(g, x, y, w, 48, "Edytuj HUD", th.accent, 0xFFFFFFFF,
                 () -> minecraft.setScreen(new HudEditScreen(this)));
         int half = (w - 10) / 2, my0 = y + 60;
         pill(g, x, my0, half, 36, "Wszystkie opcje", th.card, th.text,
@@ -325,6 +349,7 @@ public class PanelScreen extends Screen {
         }
         pill(g, x, y + 232, w, 36, "Animacja otwierania: " + (Theme.slide ? "wysuwanie" : "powiększanie"),
                 th.card, th.text, () -> { Theme.slide = !Theme.slide; Theme.save(); });
+        toggle(g, x, y + 278, w, "Liquid glass (styl iOS)", Hud.glass, () -> Hud.glass = !Hud.glass);
     }
 
     @Override
