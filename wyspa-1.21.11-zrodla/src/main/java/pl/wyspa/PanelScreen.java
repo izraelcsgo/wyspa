@@ -36,7 +36,7 @@ public class PanelScreen extends Screen {
     private final List<Button> buttons = new ArrayList<>();
     private final long opened = System.currentTimeMillis();
     private String query = "";
-    private float indicator = tab, frame = 0.2f;
+    private float indicator = -1, frame = 0.2f;
     private long lastFrame = System.nanoTime();
     private int scroll, px, py, mx, my;
 
@@ -108,29 +108,42 @@ public class PanelScreen extends Screen {
         Draw.end(g);
     }
 
+    private static final int[] TOP_TABS = {0, 2, 3, 5};
+
+    private int tabY(int i) {
+        if (i == 4) return H - 106;
+        if (i == 1) return H - 60;
+        for (int n = 0; n < TOP_TABS.length; n++) if (TOP_TABS[n] == i) return 76 + n * 44;
+        return 76;
+    }
+
     private void sidebar(GuiGraphics g) {
         Theme th = Theme.current;
         Draw.round(g, px + 8, py + 8, SIDE - 8, H - 16, 18, th.card);
         Draw.round(g, px + 22, py + 22, 32, 32, 10, th.accent);
         Draw.center(g, "W", px + 38, py + 34, 0xFFFFFFFF);
-        Draw.text(g, "Wyspa", px + 64, py + 28, SIDE - 76, th.text);
-        Draw.text(g, "v1.4", px + 64, py + 43, SIDE - 76, th.dim);
+        Draw.text(g, "Wyspa Mod", px + 62, py + 26, SIDE - 66, th.text);
+        Draw.text(g, "1.5", px + 62, py + 43, SIDE - 66, th.dim);
 
-        indicator += (tab - indicator) * frame;
-        int top = py + 76;
-        Draw.round(g, px + 16, top + Math.round(indicator * 44), SIDE - 24, 38, 12, th.accent);
+        if (indicator < 0) indicator = tabY(tab);
+        indicator += (tabY(tab) - indicator) * frame;
+        Draw.round(g, px + 16, py + Math.round(indicator), SIDE - 24, 38, 12, th.accent);
+        g.fill(px + 24, py + H - 114, px + SIDE - 16, py + H - 113, (th.dim & 0xFFFFFF) | 0x44000000);
         for (int i = 0; i < TABS.length; i++) {
-            int n = i, ty = top + i * 44;
+            int n = i, ty = py + tabY(i);
             if (tab != i) highlight(g, px + 16, ty, SIDE - 24, 38, 12);
             int color = tab == i ? 0xFFFFFFFF : th.text;
-            icon(g, i, px + 28, ty + 11, color);
-            Draw.text(g, TABS[i], px + 54, ty + 15, SIDE - 68, color);
+            PlayerInfo me = i == 1 && minecraft.player != null && minecraft.getConnection() != null
+                    ? minecraft.getConnection().getPlayerInfo(minecraft.player.getUUID()) : null;
+            String label = TABS[i];
+            if (me != null) {
+                PlayerFaceRenderer.draw(g, me.getSkin(), px + 24, ty + 7, 24);
+                label = minecraft.getUser().getName();
+            } else {
+                icon(g, i, px + 28, ty + 11, color);
+            }
+            Draw.text(g, label, px + 54, ty + 15, SIDE - 68, color);
             buttons.add(new Button(px + 16, ty, SIDE - 24, 38, () -> { tab = n; scroll = 0; query = ""; }));
-        }
-        if (minecraft.player != null && minecraft.getConnection() != null) {
-            PlayerInfo me = minecraft.getConnection().getPlayerInfo(minecraft.player.getUUID());
-            if (me != null) PlayerFaceRenderer.draw(g, me.getSkin(), px + 22, py + H - 48, 26);
-            Draw.text(g, minecraft.getUser().getName(), px + 56, py + H - 39, SIDE - 68, th.text);
         }
     }
 
@@ -338,18 +351,30 @@ public class PanelScreen extends Screen {
                 () -> minecraft.setScreen(new SoundOptionsScreen(this, minecraft.options)));
         pill(g, x + half + 10, my0 + 46, half, 36, "Sterowanie", th.card, th.text,
                 () -> minecraft.setScreen(new ControlsScreen(this, minecraft.options)));
-        Draw.text(g, "MOTYW", x + 4, y + 164, w, th.dim);
-        Theme[] all = Theme.values();
-        int each = (w - (all.length - 1) * 8) / all.length;
-        for (int i = 0; i < all.length; i++) {
-            Theme theme = all[i];
-            pill(g, x + i * (each + 8), y + 182, each, 36, theme.label,
-                    theme == th ? theme.accent : th.card, theme == th ? 0xFFFFFFFF : th.text,
-                    () -> { Theme.current = theme; Theme.save(); });
+        Draw.text(g, "KOLOR AKCENTU", x + 4, y + 156, w, th.dim);
+        for (int i = 0; i < Theme.ACCENTS.length; i++) {
+            int n = i;
+            swatch(g, x + 6 + i * 42, y + 176, Theme.ACCENTS[i], i == Theme.accentIndex,
+                    () -> { Theme.colors(n, Theme.backgroundIndex); Theme.save(); });
         }
-        pill(g, x, y + 232, w, 36, "Animacja otwierania: " + (Theme.slide ? "wysuwanie" : "powiększanie"),
+        Draw.text(g, "KOLOR TŁA", x + 4, y + 214, w, th.dim);
+        for (int i = 0; i < Theme.BACKGROUNDS.length; i++) {
+            int n = i;
+            swatch(g, x + 6 + i * 42, y + 234, Theme.BACKGROUNDS[i][0] | 0xFF000000, i == Theme.backgroundIndex,
+                    () -> { Theme.colors(Theme.accentIndex, n); Theme.save(); });
+        }
+        pill(g, x, y + 272, w, 32, "Animacja otwierania: " + (Theme.slide ? "wysuwanie" : "powiększanie"),
                 th.card, th.text, () -> { Theme.slide = !Theme.slide; Theme.save(); });
-        toggle(g, x, y + 278, w, "Liquid glass (styl iOS)", Hud.glass, () -> Hud.glass = !Hud.glass);
+        toggle(g, x, y + 310, w, "Liquid glass (styl iOS)", Hud.glass, () -> Hud.glass = !Hud.glass);
+    }
+
+    private void swatch(GuiGraphics g, int x, int y, int color, boolean selected, Runnable action) {
+        Theme th = Theme.current;
+        if (selected) Draw.round(g, x - 4, y - 4, 36, 36, 18, th.text);
+        else Draw.round(g, x - 1, y - 1, 30, 30, 15, th.dim);
+        Draw.round(g, x, y, 28, 28, 14, color);
+        highlight(g, x, y, 28, 28, 14);
+        buttons.add(new Button(x, y, 28, 28, action));
     }
 
     @Override
